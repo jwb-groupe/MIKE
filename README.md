@@ -2,13 +2,13 @@
 
 **Quelles tâches Windows méritent votre attention ce matin ?** Mike regroupe les tâches planifiées du poste et permet de consulter leur état, leur dernier code de retour et leur prochaine exécution. La console est en lecture seule.
 
-[**Télécharger la préversion**](https://github.com/jwb-groupe/MIKE/releases/tag/v0.3.0) · [Avancement](CHANGELOG.md)
+[**Télécharger la préversion**](https://github.com/jwb-groupe/MIKE/releases/tag/v0.4.0) · [Avancement](CHANGELOG.md)
 
 ![Démonstration avec six tâches fictives et le détail du contrôle des commandes](apercu.png)
 
 ## Essayer en deux minutes
 
-- **Démo sans installation** — Téléchargez [index.html](https://github.com/jwb-groupe/MIKE/releases/download/v0.3.0/index.html) et ouvrez-le dans un navigateur. Les six tâches sont fictives. Dans **Parcours V3**, suivez une commande dont le traitement renvoie un code zéro alors qu’il manque une ligne. Aucune connexion à une IA ou à vos tâches Windows.
+- **Démo sans installation** — Téléchargez [index.html](https://github.com/jwb-groupe/MIKE/releases/download/v0.4.0/index.html) et ouvrez-le dans un navigateur. Les six tâches sont fictives. Dans **Parcours V3**, suivez une commande dont le traitement renvoie un code zéro alors qu’il manque une ligne. Aucune connexion à une IA ou à vos tâches Windows.
 - **Mon poste** — Sous Windows x64, installez le [runtime ASP.NET Core 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0) si nécessaire. Décompressez l’archive Windows de la version et lancez `Mike.exe` avec vos droits habituels. Le binaire de préversion est non signé. Vous pouvez aussi compiler les sources ci-dessous.
 
 Le navigateur ouvre [la console locale](http://127.0.0.1:51247). Sélectionnez **À vérifier**, puis une tâche. Un code non nul demande une vérification dans son contexte. Un code zéro ne garantit pas la conformité du résultat métier.
@@ -42,6 +42,10 @@ bloque_par: ""
 ```
 
 La vue affiche les codes et les états ouverts (en_cours, a_faire, a_recetter, a_planifier). Le bouton Actualiser relit les sources après 15 secondes de cache. Les affectations décrivent des fiches et ne prouvent pas qu’une IA travaille. Les noms de projet et les codes restent visibles par les processus du poste.
+
+## Lire les liens
+
+Dans **Projets & IA**, le panneau des liens affiche le sens de chaque référence extraite du champ *bloque_par*. Filtrez par projet et sélectionnez une flèche pour voir les deux états. Le rapprochement porte sur les codes des missions ouvertes. Une mention en texte libre peut être ambiguë, concerner une fiche close ou désigner autre chose. Ne déduisez ni transmission de message ni transfert de responsabilité de ce rapprochement.
 
 ## Compiler depuis les sources
 

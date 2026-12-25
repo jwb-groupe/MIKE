@@ -1,5 +1,9 @@
 # Avancement de Mike
 
+## 0.4.0 · 25 décembre 2026 — Liens entre missions
+
+- Parcourir les mentions de missions dans les blocages, par projet, et examiner les références non résolues.
+
 ## 0.3.0 · 25 décembre 2026 — Projets et IA
 
 - Registre local et affectations par couloir, en lecture seule.
