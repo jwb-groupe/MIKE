@@ -89,7 +89,7 @@ catch (IOException)
     Environment.ExitCode = 1;
     return;
 }
-Console.WriteLine($"Mike 0.5.0 · {origin} · Ctrl+C pour quitter");
+Console.WriteLine($"Mike 0.5.1 · {origin} · Ctrl+C pour quitter");
 if (OperatingSystem.IsWindows() && !args.Contains("--no-browser"))
 {
     try { Process.Start(new ProcessStartInfo(origin) { UseShellExecute = true }); }

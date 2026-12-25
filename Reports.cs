@@ -32,7 +32,7 @@ static class Reports
     {
         if(!r.Valid())throw new FormatException("Invalid report");
         string n=r.AlertTasks?.ToString(CultureInfo.InvariantCulture)??"NULL";
-        return FormattableString.Invariant($"INSERT INTO mike_reports (node,epoch,tasks,running,to_check,alert_tasks) VALUES ('{r.Node}',{r.Epoch},{r.Tasks},{r.Running},{r.Check},{n}) ON DUPLICATE KEY UPDATE epoch=VALUES(epoch);");
+        return FormattableString.Invariant($"INSERT INTO mike_reports (node,epoch,tasks,running,to_check,alert_tasks) VALUES ('{r.Node}',{r.Epoch},{r.Tasks},{r.Running},{r.Check},{n});");
     }
     const string Recent = """
         SELECT node,epoch,tasks,running,to_check,alert_tasks FROM mike_reports
@@ -52,7 +52,11 @@ static class Reports
         if(n<0||n+1>=args.Length)throw new ArgumentException(flag);
         return args[n+1];
     }
-    static async Task<string> Query(string[] args,string sql)
+    // The table's only unique key is (node,epoch). Fail closed on any other error.
+    static bool IsDuplicate(string diagnostic) =>
+        Regex.IsMatch(diagnostic, @"(?m)^ERROR 1062 \(23000\)(?: |:)");
+
+    static async Task<string> Query(string[] args,string sql,bool insert=false)
     {
         string client=Arg(args,"--maria-client"),options=Arg(args,"--database-file");
         if(!Path.IsPathFullyQualified(client)||!Path.IsPathFullyQualified(options)||!File.Exists(options))
@@ -73,8 +77,12 @@ static class Reports
             await child.StandardInput.WriteLineAsync(sql);
             child.StandardInput.Close();
             await child.WaitForExitAsync(timeout.Token);
-            await errors;
-            if(child.ExitCode!=0)throw new InvalidOperationException();
+            var diagnostic=await errors;
+            if(child.ExitCode!=0)
+            {
+                if(insert && IsDuplicate(diagnostic))return "duplicate";
+                throw new InvalidOperationException();
+            }
             return await output;
         }
         finally { if(!child.HasExited)child.Kill(); }
@@ -100,8 +108,8 @@ static class Reports
                     RespectRequiredConstructorParameters=true,
                     UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
                 })!;
-                await Query(args,Insert(report));
-                Console.WriteLine("Import terminé. La première mesure de chaque poste et seconde est conservée.");
+                var result=await Query(args,Insert(report),insert:true);
+                Console.WriteLine(result=="duplicate"?"Doublon ignoré. Première mesure conservée.":"Relevé ajouté.");
                 return true;
             }
             return false;
@@ -127,7 +135,10 @@ static class Reports
     internal static void Check()
     {
         var r=Parse("poste-1\t123\t10\t2\t1\tNULL");
-        if(!Insert(r).Contains("NULL")||(r with {Node="a'b"}).Valid()||
+        if(!IsDuplicate("ERROR 1062 (23000) at line 1: duplicate")||
+           IsDuplicate("ERROR 1142 (42000) at line 1: denied")||
+           IsDuplicate("ERROR 1062 (HY000): other")||Insert(r).Contains("UPDATE")||
+           !Insert(r).Contains("NULL")||(r with {Node="a'b"}).Valid()||
            (r with {Check=9}).Valid()||(r with {AlertTasks=11}).Valid()||
            !Parse("test\t123\t0\t0\t0\t0").Valid())throw new Exception("Compteurs");
         Console.WriteLine("Format des compteurs et contrôles de saisie réussis.");

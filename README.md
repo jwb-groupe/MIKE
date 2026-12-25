@@ -2,13 +2,13 @@
 
 **Quelles tâches Windows méritent votre attention ce matin ?** Mike regroupe les tâches planifiées du poste et permet de consulter leur état, leur dernier code de retour et leur prochaine exécution. La console est en lecture seule.
 
-[**Télécharger la préversion**](https://github.com/jwb-groupe/MIKE/releases/tag/v0.5.0) · [Avancement](CHANGELOG.md)
+[**Télécharger la préversion**](https://github.com/jwb-groupe/MIKE/releases/tag/v0.5.1) · [Avancement](CHANGELOG.md)
 
 ![Démonstration avec six tâches fictives et le détail du contrôle des commandes](apercu.png)
 
 ## Essayer en deux minutes
 
-- **Démo sans installation** — Téléchargez [index.html](https://github.com/jwb-groupe/MIKE/releases/download/v0.5.0/index.html) et ouvrez-le dans un navigateur. Les six tâches sont fictives. Dans **Parcours V3**, suivez une commande dont le traitement renvoie un code zéro alors qu’il manque une ligne. Aucune connexion à une IA ou à vos tâches Windows.
+- **Démo sans installation** — Téléchargez [index.html](https://github.com/jwb-groupe/MIKE/releases/download/v0.5.1/index.html) et ouvrez-le dans un navigateur. Les six tâches sont fictives. Dans **Parcours V3**, suivez une commande dont le traitement renvoie un code zéro alors qu’il manque une ligne. Aucune connexion à une IA ou à vos tâches Windows.
 - **Mon poste** — Sous Windows x64, installez le [runtime ASP.NET Core 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0) si nécessaire. Décompressez l’archive Windows de la version et lancez `Mike.exe` avec vos droits habituels. Le binaire de préversion est non signé. Vous pouvez aussi compiler les sources ci-dessous.
 
 Le navigateur ouvre [la console locale](http://127.0.0.1:51247). Sélectionnez **À vérifier**, puis une tâche. Un code non nul demande une vérification dans son contexte. Un code zéro ne garantit pas la conformité du résultat métier.
@@ -16,6 +16,8 @@ Le navigateur ouvre [la console locale](http://127.0.0.1:51247). Sélectionnez *
 ## Lire le journal
 
 **Alertes 24 h** compte les tâches concernées. **À vérifier** porte sur le dernier résultat. Une même tâche peut être présente dans ces deux filtres. Les alertes signalent un démarrage impossible, une interruption, une erreur d’action ou une action terminée sans code nul confirmé. Plusieurs événements peuvent correspondre à la même exécution.
+
+Sélectionnez un type d’alerte pour filtrer le journal par événement et par code. Un départ ignoré parce qu’une instance est active (322) se distingue d’un refus de démarrage (101). Le dépassement de délai (329) est compté une seule fois avec la fin d’action (201, code `0x8007050B`) si Windows indique le même identifiant d’instance pour la même tâche. Le journal complet conserve les deux lignes. En l’absence de correspondance, Mike ne déduit aucune cause à partir de la seule proximité des horaires.
 
 Le journal opérationnel du Planificateur fournit les événements encore conservés des dernières 24 heures, dans la limite des 15 000 plus récents avant filtrage. La fiche montre les 100 derniers événements de la sélection. Mike signale un journal inaccessible, désactivé ou tronqué par son plafond. Il ne modifie aucun réglage et ne reconstitue pas les événements manquants.
 
@@ -53,19 +55,27 @@ Les commandes suivantes sont indépendantes de la supervision habituelle du PC. 
 
 ```powershell
 .\Mike.exe --export poste-1 | Set-Content -Encoding utf8 mesure.json
-$db = @('--maria-client','C:\Outils\mariadb.exe','--database-file','C:\Config\mike.cnf')
-.\Mike.exe @db --init-db
-.\Mike.exe @db --import mesure.json
-.\Mike.exe @db --reports-only
+$db = @('--maria-client','C:\Outils\mariadb.exe','--database-file')
+.\Mike.exe @db 'C:\Config\schema.cnf' --init-db
+.\Mike.exe @db 'C:\Config\import.cnf' --import mesure.json
+.\Mike.exe @db 'C:\Config\lecture.cnf' --reports-only
 ```
 
 Le fichier exporté contient seulement un alias choisi (minuscules ASCII, chiffres, tiret ou soulignement, 32 caractères au plus), l’heure Unix UTC et quatre compteurs. Choisissez un alias neutre. Vous gardez la maîtrise du transfert de ce fichier vers le serveur. Le compteur des tâches ayant une alerte est nul au sens SQL si le journal est incomplet. Les mesures d’un poste sont uniques à la seconde, la première est conservée.
 
-Sur Linux, utilisez le runtime ASP.NET Core 10, un client MariaDB local et les fichiers de l’archive, en remplaçant l’exécutable Windows par **dotnet Mike.dll**. Les trois dernières commandes nécessitent respectivement les droits de création, d’insertion avec mise à jour et de lecture sur la table dédiée. Réservez un compte de lecture au serveur. La console de relevés écoute sur 127.0.0.1:51249. Ne pas l’exposer directement. Fermez la console pour revenir au fonctionnement local. Aucun changement de schéma sur les autres bases n’est nécessaire.
+Sur Linux, utilisez le runtime ASP.NET Core 10, un client MariaDB local et les fichiers de l’archive. Remplacez l’exécutable Windows par **dotnet Mike.dll**. La console de relevés écoute sur 127.0.0.1:51249. Ne pas l’exposer directement. Fermez la console pour revenir au fonctionnement local.
+
+1. Initialisez une base vide dédiée avec un compte ayant `CREATE` sur cette base.
+2. Une fois la table créée, accordez à l’importateur seulement `INSERT` sur `mike_reports` et au lecteur seulement `SELECT` sur cette table. Conservez les fichiers d’options séparés et privés.
+3. Depuis la version 0.5.1, l’import traite le doublon MariaDB 1062 (23000) sans écraser la ligne initiale. La version 0.5.0 demandait aussi `UPDATE` et la lecture de la colonne `epoch`. Utilisez la version corrigée pour limiter les droits.
 
 ### Rejouer la recette sur une base d’essai
 
-Essai réalisé sur Windows x64 avec MariaDB 10.11.14 isolée du réseau. L’exécution sous Linux reste à vérifier. Utilisez une base vide réservée à cette recette. Après l’initialisation, importez séparément ces deux relevés JSON, un par fichier.
+La version 0.5.1 a été testée sous Ubuntu 24.04 x64 avec MariaDB 10.11.14 et ASP.NET Core 10. Le [test automatisé](tests/mariadb.sh) utilise une instance temporaire sans réseau, trois comptes distincts et des données fictives. Il vérifie les refus de droits, l’import, l’affichage HTTP et la restauration dans une deuxième base. Il arrête ses processus et retire son répertoire temporaire.
+
+Depuis les sources, avec un compte ordinaire, le port local 51249 disponible et les outils MariaDB serveur et client, Bash, OpenSSL, Python 3, curl et dotnet dans le PATH, exécutez `bash tests/mariadb.sh /chemin/vers/archive-decompressee`. Le script utilise le client Ubuntu `/usr/bin/mariadb`.
+
+Pour tester à la main, utilisez une base vide réservée à cette recette. Après l’initialisation, importez séparément ces deux relevés JSON, un par fichier.
 
 ```json
 {"Node":"poste-a","Epoch":1760000000,"Tasks":20,"Running":3,"Check":2,"AlertTasks":4}

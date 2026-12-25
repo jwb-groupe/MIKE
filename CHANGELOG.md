@@ -1,5 +1,11 @@
 # Avancement de Mike
 
+## 0.5.1 · 25 décembre 2026 — Comprendre les alertes
+
+- Filtres par événement et par code. Distinction des départs ignorés, des refus de démarrage et des dépassements de délai.
+- Rapprochement des fins d’action liées à un dépassement de délai par identifiant d’instance.
+- Import MariaDB limité à l’ajout. Test automatisé sous Ubuntu avec sauvegarde et restauration de mesures fictives.
+
 ## 0.5.0 · 25 décembre 2026 — Console de relevés MariaDB en préversion
 
 - Export volontaire de compteurs anonymisés avec alias de poste, import local et consultation des 100 dernières mesures. Aucun transfert automatique.

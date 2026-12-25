@@ -33,10 +33,11 @@ aside,.pad{padding:22px}aside h2{margin:12px 0 14px}dl{margin:18px 0}dl div{disp
 @media(max-width:850px){.split,.story{grid-template-columns:1fr}.metrics,.flow{grid-template-columns:1fr 1fr}.step:last-child{grid-column:span 2}.metrics button{padding:10px 12px}.metrics b{font-size:22px}.row{padding:13px}.flow{gap:8px}main{padding-top:20px}.tools{gap:8px}.step{padding:12px}nav button{padding-inline:10px}aside,.story{padding:18px}.row .pill{justify-self:start}}
 @media(max-width:465px){.row{grid-template-columns:minmax(0,1fr);gap:5px}.metrics{gap:7px}nav{width:100%}nav button{font-size:13px;padding:8px}.metrics button{font-size:13px}.tools input{width:100%}}
 .timeline{padding:0;list-style:none;margin:10px 0 0;max-height:360px;overflow:auto}.timeline li{padding:10px 8px;border-top:1px solid #d5e0e3;font-size:14px}.timeline small{display:block;color:inherit}.history{margin-top:20px}.history h3{margin:0 0 4px;font-size:16px}.alarm{color:#8e4203;font-size:12px;display:block;margin-top:3px}.history button{padding:6px;min-height:36px;font-size:13px;border:1px solid #ccdadd}.history .line{margin-bottom:8px}.history [aria-pressed=true]{color:white;background:#116962}
+.breakdown{display:grid;gap:6px;margin:12px 0}.breakdown button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;overflow-wrap:anywhere;padding:9px 11px}.breakdown small{display:block;color:inherit}.breakdown b{font-variant-numeric:tabular-nums}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;margin-bottom:16px}.project{padding:14px;text-align:left;border:1px solid #d5e0e3;overflow-wrap:anywhere}.project small{display:block;margin-top:3px}.project[aria-pressed=true]{background:#e2f5ed;border-color:#14776c}.lane{padding:12px 0;border-top:1px solid #d5e0e3;overflow-wrap:anywhere}.lane:first-child{margin-top:14px}.lane .pill{margin:5px 5px 0 0}.lane small{display:block;margin:4px 0}
 .links{margin-bottom:16px}.links select{max-width:100%;font:inherit;background:white;border:1px solid #ccdadd;color:inherit;padding:9px;border-radius:6px}.edges{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));gap:7px;max-height:335px;overflow:auto;padding:5px;margin:12px 0}.edge{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;border:1px solid #d5e0e3;padding:10px}.edge[aria-pressed=true]{border-color:#14776c;background:#eff9f6}.endpoint{min-width:0;overflow-wrap:anywhere;text-align:left}.endpoint small{display:block;font-weight:400}.arrow{font-size:21px;color:#116962}
 </style>
-<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.5.0</small></div>
+<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.5.1</small></div>
 <nav aria-label="Vues"><button id="real">Mon poste</button><button id="projects">Projets & IA</button><button id="demo">Démo</button><button id="map">Parcours V3</button></nav></div></header>
 <main>
 <div class="top"><div><div class="kicker" id="mode"></div><h1 id="title"></h1><p class="sub" id="source"></p></div><button id="refresh" class="primary">Actualiser</button></div>
@@ -76,7 +77,7 @@ const stages=[
 ['Recette','Bernardo','Une ligne manque','Bernardo retrouve deux lignes et 30 €. Il signale la ligne manquante à Claude. La livraison reste bloquée.','Message fictif · Vérifier la troisième ligne avant de livrer.'],
 ['Correction','Claude → Bernardo','Nouvel essai conforme','Claude corrige la transformation. Bernardo répète le contrôle et retrouve les trois lignes et 45 €.','Résultat métier · Validation humaine possible']];
 let mode='',filter='all',data=[],chosen='',stage=0,controller=null;
-let historyStatus='',onlyAlerts=false;
+let historyStatus='',onlyAlerts=false,activeGroup=null;
 function el(tag,txt,cls=''){let e=document.createElement(tag);e.className=cls;e.textContent=txt;return e}
 function press(b,on){b.setAttribute('aria-pressed',String(on))}
 function date(d){return d?new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'Non renseignée'}
@@ -103,6 +104,7 @@ function render(){
  const items=data.filter(cats.find(c=>c[0]===filter)[2]).filter(t=>(t.folder+' '+t.name).toLowerCase().includes(q));
  $('count').textContent=items.length+' sur '+data.length;
  const active=items.find(t=>key(t)===chosen)||items[0];
+ if(!active||key(active)!==chosen)activeGroup=null;
  chosen=active?key(active):'';
  $('rows').replaceChildren();$('detail').hidden=!active;$('detail').replaceChildren();
  if(!active){$('rows').append(el('div',data.length?'Aucun résultat pour cette sélection.':'Aucune tâche à afficher.','pad'));return}
@@ -115,9 +117,11 @@ function render(){
   b.onclick=()=>{chosen=key(t);for(const r of $('rows').children)press(r,r===b);show(t);
    if(innerWidth<=850)$('detail').scrollIntoView({block:'nearest'})};$('rows').append(b)
  }
- show(active)
+ show(active,activeGroup)
 }
-function show(t){
+function show(t,group=null){
+ if(group!==null&&!t.events?.some(e=>e.alert&&JSON.stringify([e.kind,e.code])===group))group=null;
+ activeGroup=group;
  let d=el('dl','');
  for(const [a,b] of [['Dossier',t.folder],['Dernier départ',date(t.last)],['Prochain départ',date(t.next)],['Dernier code',t.code||'Indisponible']]){
    const r=el('div','');r.append(el('dt',a),el('dd',b));d.append(r)
@@ -125,13 +129,33 @@ function show(t){
  $('detail').replaceChildren(el('div','Détail de la tâche','kicker'),el('h2',t.name),pill(t),d,el('p',states[t.state][1],'note'));
  const box=el('section','','history'),head=el('div','','line'),toggle=el('button','Alertes seules');
  head.append(el('h3','Journal · 24 h'),toggle);box.append(head);
- toggle.onclick=()=>{onlyAlerts=!onlyAlerts;show(t);$('detail').querySelector('.history button').focus({preventScroll:true})};
- press(toggle,onlyAlerts);
+ toggle.onclick=()=>{onlyAlerts=group===null?!onlyAlerts:false;show(t);$('detail').querySelector('.history button').focus({preventScroll:true})};
+ press(toggle,onlyAlerts||group!==null);
  let events=t.events||[],visible=onlyAlerts?events.filter(e=>e.alert):events;
  const incidents=events.filter(e=>e.alert);
  if(incidents.length){
-  const first=incidents[0],same=incidents.filter(e=>e.kind===first.kind&&e.code===first.code);
-  box.append(el('div',first.kind+' · '+same.length+' occurrence(s) de ce type et code entre '+date(same.at(-1).at)+' et '+date(first.at)+'.','note check'))
+  const groups=new Map(),keyOf=e=>JSON.stringify([e.kind,e.code]);
+  for(const e of incidents){
+   const k=keyOf(e);
+   if(!groups.has(k))groups.set(k,[]);
+   groups.get(k).push(e)
+  }
+  const summary=el('div','','breakdown');
+  if(group!==null)visible=groups.get(group)||[];
+  for(const [k,rows] of [...groups].sort((a,b)=>b[1].length-a[1].length)){
+   const first=rows[0],button=el('button',''),caption=el('span',first.kind);
+   caption.append(el('small',[first.code,date(first.at)].filter(Boolean).join(' · ')));
+   button.append(caption,el('b',String(rows.length)));press(button,k===group);
+   button.onclick=()=>{
+    show(t,k===group?null:k);
+    const panel=$('detail').querySelector('.breakdown');
+    (panel.querySelector('[aria-pressed=true]')||panel.querySelector('button')).focus({preventScroll:true})
+   };
+   summary.append(button)
+  }
+  const linked=events.filter(e=>e.kind==='Fin d’action liée au délai dépassé').length;
+  box.append(summary,el('small','Sélectionnez un type pour filtrer le journal. Les alertes ne comptent pas les exécutions.'));
+  if(linked)box.append(el('p',linked+' fin(s) d’action associée(s) aux délais dépassés de la même instance. Le journal complet conserve les codes sans ajouter d’alerte.','note'));
  }
   const list=el('ul','','timeline');
  for(const e of visible.slice(0,100)){
@@ -266,7 +290,7 @@ async function projects(){
 function select(m){
  if(controller)controller.abort();controller=null;
  onlyAlerts=false;document.title='Mike · Supervision';
- mode=m;filter='all';chosen='';data=[];$('search').value='';$('notice').textContent='';
+ mode=m;activeGroup=null;onlyAlerts=false;filter='all';chosen='';data=[];$('search').value='';$('notice').textContent='';
  for(const x of ['real','projects','demo','map'])press($(x),x===m);
  $('monitor').hidden=m==='map'||m==='projects';$('circuit').hidden=m!=='map';$('refresh').hidden=m!=='real'&&m!=='projects';$('refresh').disabled=false;
  $('catalog').hidden=m!=='projects';
