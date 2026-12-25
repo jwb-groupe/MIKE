@@ -10,6 +10,7 @@ if (args.Contains("--test"))
     History.Check();
     Catalog.Check();
     Reports.Check();
+    ActivityProbe.Check();
     return;
 }
 
@@ -47,6 +48,7 @@ app.MapGet("/", () => Results.Content(page, "text/html; charset=utf-8"));
 if(reportsOnly)app.MapGet("/reports",(HttpRequest request)=>Reports.View(args,request));
 else
 {
+app.MapGet("/activity",(HttpRequest request)=>ActivityProbe.View(request));
 var gate = new SemaphoreSlim(1);
 Snapshot? recent = null;
 app.MapGet("/tasks", async (HttpRequest request) =>
@@ -89,7 +91,7 @@ catch (IOException)
     Environment.ExitCode = 1;
     return;
 }
-Console.WriteLine($"Mike 0.5.1 · {origin} · Ctrl+C pour quitter");
+Console.WriteLine($"Mike 0.6.0 · {origin} · Ctrl+C pour quitter");
 if (OperatingSystem.IsWindows() && !args.Contains("--no-browser"))
 {
     try { Process.Start(new ProcessStartInfo(origin) { UseShellExecute = true }); }

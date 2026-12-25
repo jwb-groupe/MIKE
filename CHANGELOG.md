@@ -1,5 +1,11 @@
 # Avancement de Mike
 
+## 0.6.0 · 25 décembre 2026 — IA locales
+
+- Présence et temps processeur de quatre outils dans la session Windows.
+- Historique de douze mesures dans l’onglet et distinction entre zéro, absence et lecture partielle.
+- Aucune association automatique entre un processus et une mission.
+
 ## 0.5.1 · 25 décembre 2026 — Comprendre les alertes
 
 - Filtres par événement et par code. Distinction des départs ignorés, des refus de démarrage et des dépassements de délai.

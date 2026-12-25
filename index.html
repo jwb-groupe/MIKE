@@ -36,12 +36,22 @@ aside,.pad{padding:22px}aside h2{margin:12px 0 14px}dl{margin:18px 0}dl div{disp
 .breakdown{display:grid;gap:6px;margin:12px 0}.breakdown button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;overflow-wrap:anywhere;padding:9px 11px}.breakdown small{display:block;color:inherit}.breakdown b{font-variant-numeric:tabular-nums}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;margin-bottom:16px}.project{padding:14px;text-align:left;border:1px solid #d5e0e3;overflow-wrap:anywhere}.project small{display:block;margin-top:3px}.project[aria-pressed=true]{background:#e2f5ed;border-color:#14776c}.lane{padding:12px 0;border-top:1px solid #d5e0e3;overflow-wrap:anywhere}.lane:first-child{margin-top:14px}.lane .pill{margin:5px 5px 0 0}.lane small{display:block;margin:4px 0}
 .links{margin-bottom:16px}.links select{max-width:100%;font:inherit;background:white;border:1px solid #ccdadd;color:inherit;padding:9px;border-radius:6px}.edges{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));gap:7px;max-height:335px;overflow:auto;padding:5px;margin:12px 0}.edge{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;border:1px solid #d5e0e3;padding:10px}.edge[aria-pressed=true]{border-color:#14776c;background:#eff9f6}.endpoint{min-width:0;overflow-wrap:anywhere;text-align:left}.endpoint small{display:block;font-weight:400}.arrow{font-size:21px;color:#116962}
+.reading .cpu{display:block;font-size:26px;margin-top:18px;font-variant-numeric:tabular-nums}.reading .line{gap:6px;margin-bottom:6px}
+.samples{display:grid;grid-template-columns:repeat(12,1fr);align-items:end;gap:4px;height:60px;margin-top:12px;border-bottom:1px solid #d5e0e3;background:repeating-linear-gradient(#eff4f4 0 1px,transparent 1px 20px)}
+.samples i{background:#167c71;border-radius:4px 4px 0 0}.samplesLog .line{padding:10px 0;border-top:1px solid #d5e0e3;font-size:13px;font-variant-numeric:tabular-nums}
+#activityView details{margin-top:16px}#activityView summary{cursor:pointer;font-weight:600;margin-bottom:10px}
 </style>
-<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.5.1</small></div>
-<nav aria-label="Vues"><button id="real">Mon poste</button><button id="projects">Projets & IA</button><button id="demo">Démo</button><button id="map">Parcours V3</button></nav></div></header>
+<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.6.0</small></div>
+<nav aria-label="Vues"><button id="real">Mon poste</button><button id="agents" hidden>IA locales</button><button id="projects">Projets & IA</button><button id="demo">Démo</button><button id="map">Parcours V3</button></nav></div></header>
 <main>
 <div class="top"><div><div class="kicker" id="mode"></div><h1 id="title"></h1><p class="sub" id="source"></p></div><button id="refresh" class="primary">Actualiser</button></div>
 <div role="status" id="notice"></div>
+<section id="activityView" hidden>
+<div class="grid" id="readings"></div>
+<div class="panel pad"><h2>Comment lire ces mesures ?</h2>
+<p class="sub">Mike compare deux relevés de la session Windows. Un processus peut gérer une interface ou attendre une réponse distante. Ces chiffres ne permettent pas d’attribuer du travail à une mission, de compter les IA ou de mesurer leur quota.</p>
+<details><summary>Historique des 12 dernières mesures de cet onglet</summary><div id="recent"></div></details></div>
+</section>
 <section id="catalog" hidden><div id="grid" class="grid"></div><div id="links" class="panel pad links"></div><div class="panel pad" id="lanes"></div></section>
 <section id="monitor">
 <div class="metrics" id="metrics"></div>
@@ -287,13 +297,68 @@ async function projects(){
   $('lanes').textContent=e.message==='404'?'Définissez sources.txt comme indiqué dans le guide de Mike.':'Vérifiez la configuration et les droits de lecture.';
  }}finally{if(controller===cur){controller=null;$('refresh').disabled=false}}
 }
+const samples=[];
+function showActivity(sample){
+ if(samples.at(-1)?.at!==sample.at){samples.push(sample);if(samples.length>12)samples.shift()}
+ const stamp=t=>new Date(t).toLocaleTimeString('fr-FR');
+ const ms=v=>v==null?'Non mesuré':v.toLocaleString('fr-FR')+' ms';
+ $('source').textContent='Relevé de '+stamp(sample.at)+' · Intervalle mesuré '+ms(sample.windowMs)+' · Actualisation toutes les 10 s';
+ $('notice').textContent=sample.skipped?sample.skipped+' lecture(s) ignorée(s) ou non classées. Mesure partielle.':'';
+ const grid=$('readings');grid.replaceChildren();
+ const peak=Math.max(1,...samples.flatMap(s=>s.tools.map(t=>t.cpuMs||0)));
+ for(const t of sample.tools){
+  const card=el('div','','panel pad reading'),head=el('div','','line');
+  head.append(el('h2',t.name),el('span',t.processes?'Détecté':'Non détecté','pill '+(t.processes?'ok':'unknown')));
+  const cpu=el('strong',ms(t.cpuMs),'cpu');
+  const chart=el('div','','samples');
+  chart.setAttribute('aria-hidden','true');
+  for(const s of samples){
+   const value=s.tools.find(x=>x.name===t.name)?.cpuMs;
+   const bar=el('i','');bar.style.height=value==null?'0':Math.max(4,100*value/peak)+'%';
+   if(!value)bar.style.background='#94aab1';
+   bar.title=stamp(s.at)+' · '+ms(value);chart.append(bar)
+  }
+  card.append(head,el('small',t.processes+' processus visibles · '+t.compared+' comparables'),cpu,el('small','Temps processeur cumulé'),chart);
+  grid.append(card)
+ }
+ const history=el('div','','samplesLog');
+ for(const s of [...samples].reverse()){
+  const line=el('div','','line');
+  line.append(el('b',stamp(s.at)));
+  for(const t of s.tools)line.append(el('span',t.name+' · '+ms(t.cpuMs)));
+  history.append(line)
+ }
+ $('recent').replaceChildren(history);
+}
+async function activity(){
+ if(controller||mode!=='agents')return;
+ const cur=controller=new AbortController();$('refresh').disabled=true;
+ const timeout=setTimeout(()=>cur.abort(),15000);
+ try{
+  const res=await fetch('/activity',{headers:{'X-Mike':'local'},signal:cur.signal});
+  if(!res.ok)throw Error();
+  const result=await res.json();
+  if(controller===cur)showActivity(result)
+ }catch(e){if(controller===cur){
+  $('readings').replaceChildren();$('notice').textContent='Relevé indisponible. Les mesures précédentes restent datées ci-dessous.';
+  $('source').textContent='Aucune mesure actuelle'
+ }}finally{clearTimeout(timeout);if(controller===cur){controller=null;$('refresh').disabled=false}}
+}
 function select(m){
  if(controller)controller.abort();controller=null;
  onlyAlerts=false;document.title='Mike · Supervision';
  mode=m;activeGroup=null;onlyAlerts=false;filter='all';chosen='';data=[];$('search').value='';$('notice').textContent='';
- for(const x of ['real','projects','demo','map'])press($(x),x===m);
- $('monitor').hidden=m==='map'||m==='projects';$('circuit').hidden=m!=='map';$('refresh').hidden=m!=='real'&&m!=='projects';$('refresh').disabled=false;
+ for(const x of ['real','agents','projects','demo','map'])press($(x),x===m);
+ $('monitor').hidden=m==='agents'||m==='map'||m==='projects';$('circuit').hidden=m!=='map';$('refresh').hidden=m!=='agents'&&m!=='real'&&m!=='projects';$('refresh').disabled=false;
  $('catalog').hidden=m!=='projects';
+ $('activityView').hidden=m!=='agents';
+ if(m==='agents'){
+  $('mode').textContent='Session Windows · Lecture seule';
+  $('title').textContent='Activité des outils IA';
+  $('source').textContent='Mesure du temps processeur…';$('readings').replaceChildren();
+  $('legend').textContent='Échelle commune aux quatre outils · La dernière mesure est à droite · Aucun envoi vers MariaDB.';
+  activity();return
+ }
  if(m==='projects'){projects();return}
  $('mode').textContent=m==='real'?'Ce PC · Données locales':'Démonstration · Données fictives';
  $('title').textContent=m==='map'?'De la demande à la validation':'Tâches planifiées';
@@ -302,8 +367,8 @@ function select(m){
  $('rows').replaceChildren();$('detail').replaceChildren();$('metrics').replaceChildren();$('count').textContent='';
  if(m==='map'){stage=0;story()}else if(m==='demo')example();else refresh()
 }
-$('projects').hidden=!local;$('real').hidden=!local;for(const m of ['real','projects','demo','map'])$(m).onclick=()=>select(m);
-$('search').oninput=render;$('refresh').onclick=()=>mode==='projects'?select(mode):refresh();
+$('agents').hidden=!local;$('projects').hidden=!local;$('real').hidden=!local;for(const m of ['real','agents','projects','demo','map'])$(m).onclick=()=>select(m);
+$('search').oninput=render;$('refresh').onclick=()=>mode==='agents'?activity():mode==='projects'?select(mode):refresh();
 if(location.port==='51249'&&location.protocol==='http:'){
  document.querySelector('nav').hidden=true;document.querySelector('nav').style.display='none';
  $('monitor').hidden=true;$('catalog').hidden=false;$('links').hidden=true;
@@ -328,7 +393,9 @@ if(location.port==='51249'&&location.protocol==='http:'){
   finally{$('refresh').disabled=false}
  }
  $('refresh').onclick=reports;reports()
-}else select(local&&location.hash!=='#demo'?'real':'demo');
+}else select(!local||location.hash==='#demo'?'demo':location.hash==='#agents'?'agents':'real');
 setInterval(()=>{if(!document.hidden)refresh()},60000);
+setInterval(()=>{if(!document.hidden&&mode==='agents')activity()},10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='agents')activity()});
 </script>
 </html>

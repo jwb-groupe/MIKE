@@ -2,13 +2,13 @@
 
 **Quelles tâches Windows méritent votre attention ce matin ?** Mike regroupe les tâches planifiées du poste et permet de consulter leur état, leur dernier code de retour et leur prochaine exécution. La console est en lecture seule.
 
-[**Télécharger la préversion**](https://github.com/jwb-groupe/MIKE/releases/tag/v0.5.1) · [Avancement](CHANGELOG.md)
+[**Télécharger la préversion**](https://github.com/jwb-groupe/MIKE/releases/tag/v0.6.0) · [Avancement](CHANGELOG.md)
 
 ![Démonstration avec six tâches fictives et le détail du contrôle des commandes](apercu.png)
 
 ## Essayer en deux minutes
 
-- **Démo sans installation** — Téléchargez [index.html](https://github.com/jwb-groupe/MIKE/releases/download/v0.5.1/index.html) et ouvrez-le dans un navigateur. Les six tâches sont fictives. Dans **Parcours V3**, suivez une commande dont le traitement renvoie un code zéro alors qu’il manque une ligne. Aucune connexion à une IA ou à vos tâches Windows.
+- **Démo sans installation** — Téléchargez [index.html](https://github.com/jwb-groupe/MIKE/releases/download/v0.6.0/index.html) et ouvrez-le dans un navigateur. Les six tâches sont fictives. Dans **Parcours V3**, suivez une commande dont le traitement renvoie un code zéro alors qu’il manque une ligne. Aucune connexion à une IA ou à vos tâches Windows.
 - **Mon poste** — Sous Windows x64, installez le [runtime ASP.NET Core 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0) si nécessaire. Décompressez l’archive Windows de la version et lancez `Mike.exe` avec vos droits habituels. Le binaire de préversion est non signé. Vous pouvez aussi compiler les sources ci-dessous.
 
 Le navigateur ouvre [la console locale](http://127.0.0.1:51247). Sélectionnez **À vérifier**, puis une tâche. Un code non nul demande une vérification dans son contexte. Un code zéro ne garantit pas la conformité du résultat métier.
@@ -20,6 +20,15 @@ Le navigateur ouvre [la console locale](http://127.0.0.1:51247). Sélectionnez *
 Sélectionnez un type d’alerte pour filtrer le journal par événement et par code. Un départ ignoré parce qu’une instance est active (322) se distingue d’un refus de démarrage (101). Le dépassement de délai (329) est compté une seule fois avec la fin d’action (201, code `0x8007050B`) si Windows indique le même identifiant d’instance pour la même tâche. Le journal complet conserve les deux lignes. En l’absence de correspondance, Mike ne déduit aucune cause à partir de la seule proximité des horaires.
 
 Le journal opérationnel du Planificateur fournit les événements encore conservés des dernières 24 heures, dans la limite des 15 000 plus récents avant filtrage. La fiche montre les 100 derniers événements de la sélection. Mike signale un journal inaccessible, désactivé ou tronqué par son plafond. Il ne modifie aucun réglage et ne reconstitue pas les événements manquants.
+
+## Observer les outils IA du poste
+
+Ouvrez **IA locales** pour comparer Claude Code, Codex, Claude et ChatGPT. La vue compare deux relevés de la session Windows espacés d’environ une seconde. Elle s’actualise toutes les dix secondes lorsqu’elle est visible et garde les douze dernières mesures en mémoire dans cet onglet. Le service peut réutiliser un relevé de moins de quatre secondes.
+
+- **Processus visibles** indique combien de processus reconnus sont présents au second relevé. Plusieurs processus peuvent dépendre d’une même application.
+- **Comparables** désigne ceux qui ont gardé le même identifiant et la même heure de démarrage. Le temps processeur est cumulé sur ces processus, tous cœurs confondus. Zéro signifie qu’aucun temps supplémentaire n’a été mesuré. « Non mesuré » signale l’absence de processus comparable.
+- La détection repose sur le nom des exécutables et, pour distinguer les deux outils Claude, sur leur emplacement. Des installations différentes peuvent manquer ou être mal classées. Un processus présent peut être en attente et un calcul distant peut continuer sans activité locale.
+- Les cartes ne renseignent ni la mission en cours ni le quota. La vue **Projets & IA** donne les affectations déclarées. Mike ne lit aucune conversation, aucun argument de commande et aucun jeton. L’API renvoie uniquement les agrégats, le nom de l’outil et les informations de mesure. Ces données restent hors des exports MariaDB.
 
 ## Relier les projets
 
@@ -106,7 +115,7 @@ La commande de test contrôle le classement, les dates et les fonctions de super
 
 - Le service écoute sur la boucle locale IPv4, port 51247. Il lit le Planificateur via COM et présente uniquement les noms, dossiers, états, dates et codes. Il ne lance, ne modifie et ne désactive aucune tâche.
 - Seules les tâches visibles avec les droits de l’utilisateur sont comptées, hors tâches masquées et arborescence `\Microsoft\Windows`. Un dossier inaccessible peut contenir plusieurs tâches. Le tableau signale les lectures partielles détectées.
-- La vue active interroge le poste toutes les 60 secondes. En mode normal, les résultats restent en mémoire, avec un cache de cinq secondes. Les noms de tâches peuvent être sensibles. Utilisez la démo pour une présentation.
+- La vue **Mon poste** interroge le poste toutes les 60 secondes. En mode normal, les résultats restent en mémoire, avec un cache de cinq secondes. Les noms de tâches peuvent être sensibles. Utilisez la démo pour une présentation.
 - Application locale destinée à un poste de confiance. Les autres processus locaux peuvent interroger le service. Ne l’exposez pas sur le réseau.
 - Les scripts lancés hors du Planificateur, la collecte distante, le pilotage des IA et les commandes d’intervention ne sont pas inclus dans cette version.
 
