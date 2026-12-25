@@ -1,5 +1,9 @@
 # Avancement de Mike
 
+## 0.5.0 · 25 décembre 2026 — Console de relevés MariaDB en préversion
+
+- Export volontaire de compteurs anonymisés avec alias de poste, import local et consultation des 100 dernières mesures. Aucun transfert automatique.
+
 ## 0.4.0 · 25 décembre 2026 — Liens entre missions
 
 - Parcourir les mentions de missions dans les blocages, par projet, et examiner les références non résolues.

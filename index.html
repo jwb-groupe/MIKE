@@ -36,7 +36,7 @@ aside,.pad{padding:22px}aside h2{margin:12px 0 14px}dl{margin:18px 0}dl div{disp
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;margin-bottom:16px}.project{padding:14px;text-align:left;border:1px solid #d5e0e3;overflow-wrap:anywhere}.project small{display:block;margin-top:3px}.project[aria-pressed=true]{background:#e2f5ed;border-color:#14776c}.lane{padding:12px 0;border-top:1px solid #d5e0e3;overflow-wrap:anywhere}.lane:first-child{margin-top:14px}.lane .pill{margin:5px 5px 0 0}.lane small{display:block;margin:4px 0}
 .links{margin-bottom:16px}.links select{max-width:100%;font:inherit;background:white;border:1px solid #ccdadd;color:inherit;padding:9px;border-radius:6px}.edges{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));gap:7px;max-height:335px;overflow:auto;padding:5px;margin:12px 0}.edge{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;border:1px solid #d5e0e3;padding:10px}.edge[aria-pressed=true]{border-color:#14776c;background:#eff9f6}.endpoint{min-width:0;overflow-wrap:anywhere;text-align:left}.endpoint small{display:block;font-weight:400}.arrow{font-size:21px;color:#116962}
 </style>
-<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.4.0</small></div>
+<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.5.0</small></div>
 <nav aria-label="Vues"><button id="real">Mon poste</button><button id="projects">Projets & IA</button><button id="demo">Démo</button><button id="map">Parcours V3</button></nav></div></header>
 <main>
 <div class="top"><div><div class="kicker" id="mode"></div><h1 id="title"></h1><p class="sub" id="source"></p></div><button id="refresh" class="primary">Actualiser</button></div>
@@ -280,7 +280,31 @@ function select(m){
 }
 $('projects').hidden=!local;$('real').hidden=!local;for(const m of ['real','projects','demo','map'])$(m).onclick=()=>select(m);
 $('search').oninput=render;$('refresh').onclick=()=>mode==='projects'?select(mode):refresh();
-select(local&&location.hash!=='#demo'?'real':'demo');
+if(location.port==='51249'&&location.protocol==='http:'){
+ document.querySelector('nav').hidden=true;document.querySelector('nav').style.display='none';
+ $('monitor').hidden=true;$('catalog').hidden=false;$('links').hidden=true;
+ $('mode').textContent='Serveur · MariaDB';$('title').textContent='Relevés des postes';
+ $('legend').textContent='100 dernières mesures importées · Compteurs à la date du relevé';
+ async function reports(){
+  $('refresh').disabled=true;
+  const container=$('lanes');container.replaceChildren();$('notice').textContent='';
+  try{
+   const res=await fetch('/reports',{headers:{'X-Mike':'local'}});
+   if(!res.ok)throw Error();
+   const reports=await res.json();
+   $('source').textContent=reports.length+' relevé(s) · Import manuel';
+   if(!reports.length)container.textContent='Aucun relevé importé.';
+   for(const r of reports){
+    const row=el('div','','lane');
+    row.append(el('strong',r.node+' · '+date(r.epoch*1000)),el('small',r.tasks+' tâches · '+r.running+' en cours · '+r.check+' à vérifier'),
+      el('span',r.alertTasks===null?'Historique incomplet':r.alertTasks+' tâche(s) avec alerte sur 24 h','pill '+(r.alertTasks===0?'ok':'check')));
+    container.append(row)
+   }
+  }catch{$('notice').textContent='Relevés indisponibles. Vérifiez le client et la base MariaDB.'}
+  finally{$('refresh').disabled=false}
+ }
+ $('refresh').onclick=reports;reports()
+}else select(local&&location.hash!=='#demo'?'real':'demo');
 setInterval(()=>{if(!document.hidden)refresh()},60000);
 </script>
 </html>

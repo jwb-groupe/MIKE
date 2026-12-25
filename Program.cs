@@ -9,10 +9,13 @@ if (args.Contains("--test"))
     Jobs.Check();
     History.Check();
     Catalog.Check();
+    Reports.Check();
     return;
 }
 
-int port = args.Contains("--preview") ? 51248 : 51247;
+if(await Reports.Handle(args))return;
+bool reportsOnly=args.Contains("--reports-only");
+int port = reportsOnly ? 51249 : args.Contains("--preview") ? 51248 : 51247;
 string host = $"127.0.0.1:{port}";
 string origin = "http://" + host;
 var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
@@ -41,6 +44,9 @@ app.Use(async (context, next) =>
     await next();
 });
 app.MapGet("/", () => Results.Content(page, "text/html; charset=utf-8"));
+if(reportsOnly)app.MapGet("/reports",(HttpRequest request)=>Reports.View(args,request));
+else
+{
 var gate = new SemaphoreSlim(1);
 Snapshot? recent = null;
 app.MapGet("/tasks", async (HttpRequest request) =>
@@ -75,6 +81,7 @@ app.MapGet("/catalog",async (HttpRequest request)=>{
     catch(Exception){return Results.StatusCode(503);}
     finally{catalogGate.Release();}
 });
+}
 try { await app.StartAsync(); }
 catch (IOException)
 {
@@ -82,7 +89,7 @@ catch (IOException)
     Environment.ExitCode = 1;
     return;
 }
-Console.WriteLine($"Mike 0.4.0 · {origin} · Ctrl+C pour quitter");
+Console.WriteLine($"Mike 0.5.0 · {origin} · Ctrl+C pour quitter");
 if (OperatingSystem.IsWindows() && !args.Contains("--no-browser"))
 {
     try { Process.Start(new ProcessStartInfo(origin) { UseShellExecute = true }); }
