@@ -33,12 +33,14 @@ aside,.pad{padding:22px}aside h2{margin:12px 0 14px}dl{margin:18px 0}dl div{disp
 @media(max-width:850px){.split,.story{grid-template-columns:1fr}.metrics,.flow{grid-template-columns:1fr 1fr}.step:last-child{grid-column:span 2}.metrics button{padding:10px 12px}.metrics b{font-size:22px}.row{padding:13px}.flow{gap:8px}main{padding-top:20px}.tools{gap:8px}.step{padding:12px}nav button{padding-inline:10px}aside,.story{padding:18px}.row .pill{justify-self:start}}
 @media(max-width:465px){.row{grid-template-columns:minmax(0,1fr);gap:5px}.metrics{gap:7px}nav{width:100%}nav button{font-size:13px;padding:8px}.metrics button{font-size:13px}.tools input{width:100%}}
 .timeline{padding:0;list-style:none;margin:10px 0 0;max-height:360px;overflow:auto}.timeline li{padding:10px 8px;border-top:1px solid #d5e0e3;font-size:14px}.timeline small{display:block;color:inherit}.history{margin-top:20px}.history h3{margin:0 0 4px;font-size:16px}.alarm{color:#8e4203;font-size:12px;display:block;margin-top:3px}.history button{padding:6px;min-height:36px;font-size:13px;border:1px solid #ccdadd}.history .line{margin-bottom:8px}.history [aria-pressed=true]{color:white;background:#116962}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;margin-bottom:16px}.project{padding:14px;text-align:left;border:1px solid #d5e0e3;overflow-wrap:anywhere}.project small{display:block;margin-top:3px}.project[aria-pressed=true]{background:#e2f5ed;border-color:#14776c}.lane{padding:12px 0;border-top:1px solid #d5e0e3;overflow-wrap:anywhere}.lane:first-child{margin-top:14px}.lane .pill{margin:5px 5px 0 0}.lane small{display:block;margin:4px 0}
 </style>
-<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.2.0</small></div>
-<nav aria-label="Vues"><button id="real">Mon poste</button><button id="demo">Démo</button><button id="map">Parcours V3</button></nav></div></header>
+<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.3.0</small></div>
+<nav aria-label="Vues"><button id="real">Mon poste</button><button id="projects">Projets & IA</button><button id="demo">Démo</button><button id="map">Parcours V3</button></nav></div></header>
 <main>
 <div class="top"><div><div class="kicker" id="mode"></div><h1 id="title"></h1><p class="sub" id="source"></p></div><button id="refresh" class="primary">Actualiser</button></div>
 <div role="status" id="notice"></div>
+<section id="catalog" hidden><div id="grid" class="grid"></div><div class="panel pad" id="lanes"></div></section>
 <section id="monitor">
 <div class="metrics" id="metrics"></div>
 <div class="split">
@@ -175,12 +177,62 @@ async function refresh(){
   $('source').textContent='Relevé indisponible';data=[];render()
  }finally{clearTimeout(timeout);if(controller===current){controller=null;$('refresh').disabled=false}}
 }
+let projectName='';
+const statusNames={en_cours:'En cours',a_recetter:'À recetter',a_faire:'À faire',a_planifier:'À planifier'};
+function drawCatalog(result){
+ const list=result.projects;
+ $('source').textContent=list.length+' projets · '+list.reduce((sum,p)=>sum+p.lanes.length,0)+' couloirs déclarés · Lecture du '+date(result.at);
+ function choose(p){
+  projectName=p.name;
+  for(const [i,b] of [...$('grid').children].entries())press(b,list[i]===p);
+  const target=$('lanes');
+  target.replaceChildren(el('h2',p.name),el('p',p.tracked?p.missions.length+' missions ouvertes · '+p.missions.filter(m=>m.blocked).length+' avec blocage déclaré':'Fiches non raccordées','sub'));
+  if(p.errors)target.append(el('div',p.errors+' erreur(s) de lecture. Résultats partiels.','note check'));
+  const unassigned=p.missions.filter(m=>!p.lanes.includes(m.lane));
+  for(const lane of [...p.lanes,...(unassigned.length?['']:[])]){
+   const work=lane?p.missions.filter(m=>m.lane===lane):unassigned;
+   const box=el('div','','lane'),code=lane.split('_')[1],name=code==='CL'?'Claude':code==='BN'?'Bernardo':code;
+   box.append(el('strong',lane?name+' · '+lane:'Affectation à confirmer'));
+   if(p.tracked)box.append(el('small',work.length+' fiche(s) ouverte(s)'));
+   for(const m of work)box.append(el('span',m.id+' · '+statusNames[m.state]+(m.blocked?' · Bloquée':''),'pill '+(m.blocked?'check':'')));
+   target.append(box)
+  }
+ }
+ $('grid').replaceChildren();
+ for(const p of list){
+  const b=el('button',p.name,'project');
+  b.append(el('small',p.lanes.length+' couloirs · '+(p.tracked?p.missions.length+' missions ouvertes':'Inventaire seul')));
+  b.onclick=()=>choose(p);$('grid').append(b)
+ }
+ if(list.length)choose(list.find(p=>p.name===projectName)||list.find(p=>p.tracked)||list[0]);
+ else $('lanes').textContent='Aucun projet reconnu dans le registre.';
+}
+async function projects(){
+ $('mode').textContent='Inventaire local · Lecture seule';
+ $('title').textContent='Projets et couloirs';
+ $('source').textContent='Lecture des fiches…';
+ $('legend').textContent='Affectations déclarées dans les fiches. Activité en direct des IA inconnue.';
+ $('lanes').replaceChildren();$('grid').replaceChildren();
+ $('refresh').disabled=true;
+ controller=new AbortController();const cur=controller;
+ try{
+  const res=await fetch('/catalog',{headers:{'X-Mike':'local'},signal:cur.signal});
+  if(!res.ok)throw Error(res.status);
+  const result=await res.json();
+  if(controller===cur)drawCatalog(result);
+ }catch(e){if(controller===cur){
+  $('source').textContent='Inventaire indisponible';
+  $('lanes').textContent=e.message==='404'?'Définissez sources.txt comme indiqué dans le guide de Mike.':'Vérifiez la configuration et les droits de lecture.';
+ }}finally{if(controller===cur){controller=null;$('refresh').disabled=false}}
+}
 function select(m){
  if(controller)controller.abort();controller=null;
  onlyAlerts=false;document.title='Mike · Supervision';
  mode=m;filter='all';chosen='';data=[];$('search').value='';$('notice').textContent='';
- for(const x of ['real','demo','map'])press($(x),x===m);
- $('monitor').hidden=m==='map';$('circuit').hidden=m!=='map';$('refresh').hidden=m!=='real';$('refresh').disabled=false;
+ for(const x of ['real','projects','demo','map'])press($(x),x===m);
+ $('monitor').hidden=m==='map'||m==='projects';$('circuit').hidden=m!=='map';$('refresh').hidden=m!=='real'&&m!=='projects';$('refresh').disabled=false;
+ $('catalog').hidden=m!=='projects';
+ if(m==='projects'){projects();return}
  $('mode').textContent=m==='real'?'Ce PC · Données locales':'Démonstration · Données fictives';
  $('title').textContent=m==='map'?'De la demande à la validation':'Tâches planifiées';
  $('source').textContent=m==='real'?'Lecture du Planificateur Windows…':m==='map'?'V3 · Reprise d’une commande · 5 étapes':'Exemple de supervision · 6 tâches';
@@ -188,8 +240,8 @@ function select(m){
  $('rows').replaceChildren();$('detail').replaceChildren();$('metrics').replaceChildren();$('count').textContent='';
  if(m==='map'){stage=0;story()}else if(m==='demo')example();else refresh()
 }
-$('real').hidden=!local;for(const m of ['real','demo','map'])$(m).onclick=()=>select(m);
-$('search').oninput=render;$('refresh').onclick=refresh;
+$('projects').hidden=!local;$('real').hidden=!local;for(const m of ['real','projects','demo','map'])$(m).onclick=()=>select(m);
+$('search').oninput=render;$('refresh').onclick=()=>mode==='projects'?select(mode):refresh();
 select(local&&location.hash!=='#demo'?'real':'demo');
 setInterval(()=>{if(!document.hidden)refresh()},60000);
 </script>

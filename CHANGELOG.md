@@ -1,5 +1,10 @@
 # Avancement de Mike
 
+## 0.3.0 · 25 décembre 2026 — Projets et IA
+
+- Registre local et affectations par couloir, en lecture seule.
+- Suivi des missions ouvertes, bloquées et sans correspondance. Aucun accès aux conversations ni aux comptes des IA.
+
 ## 0.2.0 · 25 décembre 2026 — Journal et alertes
 
 - Journal Windows sur les dernières 24 heures disponibles, jusqu’à 15 000 événements.

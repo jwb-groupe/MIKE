@@ -8,6 +8,7 @@ if (args.Contains("--test"))
 {
     Jobs.Check();
     History.Check();
+    Catalog.Check();
     return;
 }
 
@@ -56,6 +57,24 @@ app.MapGet("/tasks", async (HttpRequest request) =>
     catch (Exception) { return Results.StatusCode(503); }
     finally { gate.Release(); }
 });
+var config = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Mike","sources.txt");
+var opt = Array.IndexOf(args,"--sources");
+if(opt>=0 && opt+1<args.Length)config=Path.GetFullPath(args[opt+1]);
+var catalogGate = new SemaphoreSlim(1);
+Overview? overview=null;
+app.MapGet("/catalog",async (HttpRequest request)=>{
+    if(request.Headers["X-Mike"]!="local")return Results.StatusCode(403);
+    if(!File.Exists(config))return Results.StatusCode(404);
+    await catalogGate.WaitAsync(request.HttpContext.RequestAborted);
+    try
+    {
+        if(overview==null || overview.At<DateTime.UtcNow.AddSeconds(-15))
+            overview=Catalog.Read(config);
+        return Results.Json(overview);
+    }
+    catch(Exception){return Results.StatusCode(503);}
+    finally{catalogGate.Release();}
+});
 try { await app.StartAsync(); }
 catch (IOException)
 {
@@ -63,7 +82,7 @@ catch (IOException)
     Environment.ExitCode = 1;
     return;
 }
-Console.WriteLine($"Mike 0.2.0 · {origin} · Ctrl+C pour quitter");
+Console.WriteLine($"Mike 0.3.0 · {origin} · Ctrl+C pour quitter");
 if (OperatingSystem.IsWindows() && !args.Contains("--no-browser"))
 {
     try { Process.Start(new ProcessStartInfo(origin) { UseShellExecute = true }); }

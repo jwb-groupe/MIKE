@@ -2,13 +2,13 @@
 
 **Quelles tâches Windows méritent votre attention ce matin ?** Mike regroupe les tâches planifiées du poste et permet de consulter leur état, leur dernier code de retour et leur prochaine exécution. La console est en lecture seule.
 
-[**Télécharger la préversion**](https://github.com/jwb-groupe/MIKE/releases/tag/v0.2.0) · [Avancement](CHANGELOG.md)
+[**Télécharger la préversion**](https://github.com/jwb-groupe/MIKE/releases/tag/v0.3.0) · [Avancement](CHANGELOG.md)
 
 ![Démonstration avec six tâches fictives et le détail du contrôle des commandes](apercu.png)
 
 ## Essayer en deux minutes
 
-- **Démo sans installation** — Téléchargez [index.html](https://github.com/jwb-groupe/MIKE/releases/download/v0.2.0/index.html) et ouvrez-le dans un navigateur. Les six tâches sont fictives. Dans **Parcours V3**, suivez une commande dont le traitement renvoie un code zéro alors qu’il manque une ligne. Aucune connexion à une IA ou à vos tâches Windows.
+- **Démo sans installation** — Téléchargez [index.html](https://github.com/jwb-groupe/MIKE/releases/download/v0.3.0/index.html) et ouvrez-le dans un navigateur. Les six tâches sont fictives. Dans **Parcours V3**, suivez une commande dont le traitement renvoie un code zéro alors qu’il manque une ligne. Aucune connexion à une IA ou à vos tâches Windows.
 - **Mon poste** — Sous Windows x64, installez le [runtime ASP.NET Core 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0) si nécessaire. Décompressez l’archive Windows de la version et lancez `Mike.exe` avec vos droits habituels. Le binaire de préversion est non signé. Vous pouvez aussi compiler les sources ci-dessous.
 
 Le navigateur ouvre [la console locale](http://127.0.0.1:51247). Sélectionnez **À vérifier**, puis une tâche. Un code non nul demande une vérification dans son contexte. Un code zéro ne garantit pas la conformité du résultat métier.
@@ -18,6 +18,30 @@ Le navigateur ouvre [la console locale](http://127.0.0.1:51247). Sélectionnez *
 **Alertes 24 h** compte les tâches concernées. **À vérifier** porte sur le dernier résultat. Une même tâche peut être présente dans ces deux filtres. Les alertes signalent un démarrage impossible, une interruption, une erreur d’action ou une action terminée sans code nul confirmé. Plusieurs événements peuvent correspondre à la même exécution.
 
 Le journal opérationnel du Planificateur fournit les événements encore conservés des dernières 24 heures, dans la limite des 15 000 plus récents avant filtrage. La fiche montre les 100 derniers événements de la sélection. Mike signale un journal inaccessible, désactivé ou tronqué par son plafond. Il ne modifie aucun réglage et ne reconstitue pas les événements manquants.
+
+## Relier les projets
+
+Dans le dossier local de l’utilisateur, créez un fichier de configuration texte UTF-8 et passez son chemin après l’option **--sources**. Par défaut Mike cherche **%LOCALAPPDATA%\Mike\sources.txt**. Ne publiez jamais ce fichier.
+
+```text
+C:\Exemple\registre.md
+DEMO=C:\Exemple\missions
+DEMO=C:\Exemple\autres-fiches
+```
+
+Le registre utilise un titre par projet (`## DEMO`), puis une ligne par couloir (`- **020_CL_TEST**` ou un tableau dont la première cellule contient ce code entre accents graves). Les suffixes CL et BN désignent Claude et Bernardo. Seuls les dossiers déclarés sont lus, sans descendre dans leurs sous-dossiers. Une fiche Markdown commence par un en-tête simple, par exemple
+
+```yaml
+---
+type: mission
+mission: EX_42_IMPORT
+statut: en_cours
+conversation: 020_CL_TEST
+bloque_par: ""
+---
+```
+
+La vue affiche les codes et les états ouverts (en_cours, a_faire, a_recetter, a_planifier). Le bouton Actualiser relit les sources après 15 secondes de cache. Les affectations décrivent des fiches et ne prouvent pas qu’une IA travaille. Les noms de projet et les codes restent visibles par les processus du poste.
 
 ## Compiler depuis les sources
 
