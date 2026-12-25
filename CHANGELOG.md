@@ -1,5 +1,11 @@
 # Avancement de Mike
 
+## 0.2.0 · 25 décembre 2026 — Journal et alertes
+
+- Journal Windows sur les dernières 24 heures disponibles, jusqu’à 15 000 événements.
+- Filtre des tâches ayant eu une alerte, même si leur dernier code est revenu à zéro.
+- Nombre de répétitions du dernier type d’alerte par code. Aucun envoi externe.
+
 ## 0.1.0 · 24 décembre 2026 — Première préversion publique
 
 - Lecture des tâches planifiées du poste Windows et actualisation périodique.

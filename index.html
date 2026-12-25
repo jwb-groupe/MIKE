@@ -14,7 +14,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;min-height:43px;bo
 nav{gap:4px}nav button{background:transparent;color:#c3d6d9;font-size:14px}nav button[aria-pressed=true]{color:white;background:#29505a}nav button:hover{background:#244751}
 main{padding-block:30px 38px}.kicker{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:1.55px;color:#146e67}
 h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,34px);line-height:1.3;letter-spacing:-1px;margin-block:6px}h2{font-size:20px;letter-spacing:-.4px;line-height:1.3}
-small,.sub,.foot{color:#526a74;font-size:13px}.top{margin-bottom:23px}.primary{background:#116962;color:white}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 20px}
+small,.sub,.foot{color:#526a74;font-size:13px}.top{margin-bottom:23px}.primary{background:#116962;color:white}.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:0 0 20px}
 .metrics button{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid #d5e0e3;padding:13px 18px;font-size:14px;text-align:left;background:white;border-radius:12px}
 .metrics b{font-size:26px;font-variant-numeric:tabular-nums}.metrics [aria-pressed=true],.step[aria-pressed=true]{box-shadow:inset 0 0 0 2px #14776c;background:#edf9f5;border-color:#14776c}
 .split{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(0,1fr);gap:18px;align-items:start}
@@ -32,8 +32,9 @@ aside,.pad{padding:22px}aside h2{margin:12px 0 14px}dl{margin:18px 0}dl div{disp
 [hidden]{display:none!important}
 @media(max-width:850px){.split,.story{grid-template-columns:1fr}.metrics,.flow{grid-template-columns:1fr 1fr}.step:last-child{grid-column:span 2}.metrics button{padding:10px 12px}.metrics b{font-size:22px}.row{padding:13px}.flow{gap:8px}main{padding-top:20px}.tools{gap:8px}.step{padding:12px}nav button{padding-inline:10px}aside,.story{padding:18px}.row .pill{justify-self:start}}
 @media(max-width:465px){.row{grid-template-columns:minmax(0,1fr);gap:5px}.metrics{gap:7px}nav{width:100%}nav button{font-size:13px;padding:8px}.metrics button{font-size:13px}.tools input{width:100%}}
+.timeline{padding:0;list-style:none;margin:10px 0 0;max-height:360px;overflow:auto}.timeline li{padding:10px 8px;border-top:1px solid #d5e0e3;font-size:14px}.timeline small{display:block;color:inherit}.history{margin-top:20px}.history h3{margin:0 0 4px;font-size:16px}.alarm{color:#8e4203;font-size:12px;display:block;margin-top:3px}.history button{padding:6px;min-height:36px;font-size:13px;border:1px solid #ccdadd}.history .line{margin-bottom:8px}.history [aria-pressed=true]{color:white;background:#116962}
 </style>
-<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.1.0</small></div>
+<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.2.0</small></div>
 <nav aria-label="Vues"><button id="real">Mon poste</button><button id="demo">Démo</button><button id="map">Parcours V3</button></nav></div></header>
 <main>
 <div class="top"><div><div class="kicker" id="mode"></div><h1 id="title"></h1><p class="sub" id="source"></p></div><button id="refresh" class="primary">Actualiser</button></div>
@@ -72,6 +73,7 @@ const stages=[
 ['Recette','Bernardo','Une ligne manque','Bernardo retrouve deux lignes et 30 €. Il signale la ligne manquante à Claude. La livraison reste bloquée.','Message fictif · Vérifier la troisième ligne avant de livrer.'],
 ['Correction','Claude → Bernardo','Nouvel essai conforme','Claude corrige la transformation. Bernardo répète le contrôle et retrouve les trois lignes et 45 €.','Résultat métier · Validation humaine possible']];
 let mode='',filter='all',data=[],chosen='',stage=0,controller=null;
+let historyStatus='',onlyAlerts=false;
 function el(tag,txt,cls=''){let e=document.createElement(tag);e.className=cls;e.textContent=txt;return e}
 function press(b,on){b.setAttribute('aria-pressed',String(on))}
 function date(d){return d?new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'Non renseignée'}
@@ -80,10 +82,15 @@ function pill(t){return el('span',states[t.state][0],'pill '+t.state)}
 function example(){
  const time=m=>m===null?null:new Date(Date.now()+m*60000).toISOString();
  data=examples.map(([name,folder,state,a,b,code])=>({name,folder,state,last:time(a),next:time(b),code}));
+ historyStatus='ok';
+ data.forEach((t,i)=>{t.events=[];
+  if(i===0||i===3)t.events.push({kind:'Démarrage impossible',alert:true,code:'0x80070002',at:time(-100)});
+  if(t.last&&i!==1)t.events.unshift({kind:'Fin d’action',alert:i===0,code:t.code,at:time(i===0?-20:-18-i)});
+ });
  render();
 }
 function render(){
- let cats=[['all','Toutes',()=>true],['check','À vérifier',t=>['check','unknown'].includes(t.state)],['running','En cours',t=>t.state==='running'],['ok','Code 0',t=>t.state==='ok']];
+ let cats=[['all','Toutes',()=>true],['alerts','Alertes 24 h',t=>t.events?.some(e=>e.alert)],['check','À vérifier',t=>['check','unknown'].includes(t.state)],['running','En cours',t=>t.state==='running'],['ok','Code 0',t=>t.state==='ok']];
  $('metrics').replaceChildren();
  for(const [id,title,match] of cats){
   let b=el('button',title);b.append(el('b',data.filter(match).length));press(b,id===filter);
@@ -99,6 +106,8 @@ function render(){
  for(const t of items){
   let b=el('button','','row'),label=el('span',t.name);
   label.append(el('small',t.last?'Dernier départ · '+date(t.last):'Aucun départ connu'));
+  const incidents=t.events?.filter(e=>e.alert)||[];
+  if(incidents.length)label.append(el('span',incidents.length+' alerte(s) · '+incidents[0].kind+' · '+date(incidents[0].at),'alarm'));
   b.append(label,pill(t));press(b,key(t)===chosen);
   b.onclick=()=>{chosen=key(t);for(const r of $('rows').children)press(r,r===b);show(t);
    if(innerWidth<=850)$('detail').scrollIntoView({block:'nearest'})};$('rows').append(b)
@@ -111,6 +120,23 @@ function show(t){
    const r=el('div','');r.append(el('dt',a),el('dd',b));d.append(r)
  }
  $('detail').replaceChildren(el('div','Détail de la tâche','kicker'),el('h2',t.name),pill(t),d,el('p',states[t.state][1],'note'));
+ const box=el('section','','history'),head=el('div','','line'),toggle=el('button','Alertes seules');
+ head.append(el('h3','Journal · 24 h'),toggle);box.append(head);
+ toggle.onclick=()=>{onlyAlerts=!onlyAlerts;show(t);$('detail').querySelector('.history button').focus({preventScroll:true})};
+ press(toggle,onlyAlerts);
+ let events=t.events||[],visible=onlyAlerts?events.filter(e=>e.alert):events;
+ const incidents=events.filter(e=>e.alert);
+ if(incidents.length){
+  const first=incidents[0],same=incidents.filter(e=>e.kind===first.kind&&e.code===first.code);
+  box.append(el('div',first.kind+' · '+same.length+' occurrence(s) de ce type et code entre '+date(same.at(-1).at)+' et '+date(first.at)+'.','note check'))
+ }
+  const list=el('ul','','timeline');
+ for(const e of visible.slice(0,100)){
+  const item=el('li',e.kind,e.alert?'check':'');
+  item.append(el('small',[date(e.at),e.code,e.id?'№ '+e.id:''].filter(Boolean).join(' · ')));list.append(item)
+ }
+ const info=visible.length?Math.min(100,visible.length)+' sur '+visible.length+' événements, du plus récent au plus ancien.':historyStatus==='ok'?'Aucun événement correspondant.':'Journal incomplet ou indisponible.';
+ box.append(el('small',info),list);$('detail').append(box);
 }
 function story(){
  $('flow').replaceChildren();
@@ -127,15 +153,21 @@ async function refresh(){
  if(mode!=='real'||controller)return;
  controller=new AbortController();const current=controller;
  $('refresh').disabled=true;
- const timeout=setTimeout(()=>current.abort(),15000);
+ const timeout=setTimeout(()=>current.abort(),30000);
  try{
   const response=await fetch('/tasks',{headers:{'X-Mike':'local'},signal:current.signal,cache:'no-store'});
   if(!response.ok)throw Error();
   const result=await response.json();if(controller!==current)return;
   const order=['check','unknown','running','queued','never','off','ok'];
   data=result.tasks.sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state)||a.name.localeCompare(b.name,'fr'));
+  historyStatus=result.history?.status||'unavailable';
+  for(const t of data)t.events=result.history?.rows[t.folder.replace(/\\$/,'')+'\\'+t.name]||[];
+  const alerts=data.filter(t=>t.events.some(e=>e.alert)).length;
+  document.title=(alerts?'('+alerts+') ':'')+'Mike · Supervision';
   $('source').textContent='Planificateur Windows · relevé du '+date(result.at);
   $('notice').textContent=result.skipped?'Lecture partielle · '+result.skipped+' élément(s) ou dossier(s) inaccessible(s).':'';
+  const note={disabled:'Journal Windows désactivé.',unavailable:'Journal Windows inaccessible.',limited:'Lecture limitée aux 15 000 événements les plus récents.'}[historyStatus];
+  if(note||result.history?.skipped)$('notice').textContent+=' '+(note||'Certains événements sont illisibles.')+' Les alertes peuvent être incomplètes.';
   render()
  }catch{
   if(controller!==current)return;
@@ -145,13 +177,14 @@ async function refresh(){
 }
 function select(m){
  if(controller)controller.abort();controller=null;
+ onlyAlerts=false;document.title='Mike · Supervision';
  mode=m;filter='all';chosen='';data=[];$('search').value='';$('notice').textContent='';
  for(const x of ['real','demo','map'])press($(x),x===m);
  $('monitor').hidden=m==='map';$('circuit').hidden=m!=='map';$('refresh').hidden=m!=='real';$('refresh').disabled=false;
  $('mode').textContent=m==='real'?'Ce PC · Données locales':'Démonstration · Données fictives';
  $('title').textContent=m==='map'?'De la demande à la validation':'Tâches planifiées';
  $('source').textContent=m==='real'?'Lecture du Planificateur Windows…':m==='map'?'V3 · Reprise d’une commande · 5 étapes':'Exemple de supervision · 6 tâches';
- $('legend').textContent=m==='real'?'Actualisation toutes les 60 s · Hors tâches masquées et dossier Microsoft\\Windows.':'Aucun accès aux tâches réelles dans cette vue.';
+ $('legend').textContent=m==='real'?'Journal disponible sur 24 h · Actualisation toutes les 60 s · Hors tâches masquées et dossier Microsoft\\Windows.':'Aucun accès aux tâches réelles dans cette vue.';
  $('rows').replaceChildren();$('detail').replaceChildren();$('metrics').replaceChildren();$('count').textContent='';
  if(m==='map'){stage=0;story()}else if(m==='demo')example();else refresh()
 }

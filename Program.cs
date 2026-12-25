@@ -7,12 +7,13 @@ using System.Runtime.Versioning;
 if (args.Contains("--test"))
 {
     Jobs.Check();
+    History.Check();
     return;
 }
 
-const int port = 51247;
-const string host = "127.0.0.1:51247";
-const string origin = "http://" + host;
+int port = args.Contains("--preview") ? 51248 : 51247;
+string host = $"127.0.0.1:{port}";
+string origin = "http://" + host;
 var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
 {
     ContentRootPath = AppContext.BaseDirectory,
@@ -23,7 +24,7 @@ builder.Logging.ClearProviders();
 builder.WebHost.ConfigureKestrel(k => { k.AddServerHeader = false; k.Listen(IPAddress.Loopback, port); });
 var app = builder.Build();
 using var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Mike.Page")!);
-var page = reader.ReadToEnd();
+var page = reader.ReadToEnd().Replace("http://127.0.0.1:51247", origin);
 app.Use(async (context, next) =>
 {
     var req = context.Request;
@@ -58,11 +59,11 @@ app.MapGet("/tasks", async (HttpRequest request) =>
 try { await app.StartAsync(); }
 catch (IOException)
 {
-    Console.Error.WriteLine("Port local 51247 indisponible. Vérifiez si une instance de Mike est déjà ouverte.");
+    Console.Error.WriteLine($"Port local {port} indisponible. Vérifiez si une instance de Mike est déjà ouverte.");
     Environment.ExitCode = 1;
     return;
 }
-Console.WriteLine($"Mike 0.1.0 · {origin} · Ctrl+C pour quitter");
+Console.WriteLine($"Mike 0.2.0 · {origin} · Ctrl+C pour quitter");
 if (OperatingSystem.IsWindows() && !args.Contains("--no-browser"))
 {
     try { Process.Start(new ProcessStartInfo(origin) { UseShellExecute = true }); }
@@ -71,7 +72,7 @@ if (OperatingSystem.IsWindows() && !args.Contains("--no-browser"))
 await app.WaitForShutdownAsync();
 
 record Job(string Name, string Folder, string State, DateTimeOffset? Last, DateTimeOffset? Next, string? Code);
-record Snapshot(DateTimeOffset At, List<Job> Tasks, int Skipped);
+record Snapshot(DateTimeOffset At, List<Job> Tasks, int Skipped, History History);
 
 static class Jobs
 {
@@ -100,7 +101,8 @@ static class Jobs
             Visit(svc.GetFolder(@"\"));
         }
         finally { Marshal.ReleaseComObject(svc); }
-        return new(DateTimeOffset.UtcNow, items, skipped);
+        var history = History.Read(items);
+        return new(DateTimeOffset.UtcNow, items, skipped, history);
 
         void Visit(dynamic folder)
         {
