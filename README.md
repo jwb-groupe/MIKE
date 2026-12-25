@@ -2,13 +2,13 @@
 
 **Quelles tâches Windows méritent votre attention ce matin ?** Mike regroupe les tâches planifiées du poste et permet de consulter leur état, leur dernier code de retour et leur prochaine exécution. La console est en lecture seule.
 
-[**Télécharger la préversion**](https://github.com/jwb-groupe/MIKE/releases/tag/v0.6.0) · [Avancement](CHANGELOG.md)
+[**Télécharger la préversion**](https://github.com/jwb-groupe/MIKE/releases/tag/v0.7.0) · [Avancement](CHANGELOG.md)
 
 ![Démonstration avec six tâches fictives et le détail du contrôle des commandes](apercu.png)
 
 ## Essayer en deux minutes
 
-- **Démo sans installation** — Téléchargez [index.html](https://github.com/jwb-groupe/MIKE/releases/download/v0.6.0/index.html) et ouvrez-le dans un navigateur. Les six tâches sont fictives. Dans **Parcours V3**, suivez une commande dont le traitement renvoie un code zéro alors qu’il manque une ligne. Aucune connexion à une IA ou à vos tâches Windows.
+- **Démo sans installation** — Téléchargez [index.html](https://github.com/jwb-groupe/MIKE/releases/download/v0.7.0/index.html) et ouvrez-le dans un navigateur. Les six tâches sont fictives. Dans **Parcours V3**, suivez une commande dont le traitement renvoie un code zéro alors qu’il manque une ligne. Aucune connexion à une IA ou à vos tâches Windows.
 - **Mon poste** — Sous Windows x64, installez le [runtime ASP.NET Core 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0) si nécessaire. Décompressez l’archive Windows de la version et lancez `Mike.exe` avec vos droits habituels. Le binaire de préversion est non signé. Vous pouvez aussi compiler les sources ci-dessous.
 
 Le navigateur ouvre [la console locale](http://127.0.0.1:51247). Sélectionnez **À vérifier**, puis une tâche. Un code non nul demande une vérification dans son contexte. Un code zéro ne garantit pas la conformité du résultat métier.
@@ -53,6 +53,40 @@ bloque_par: ""
 ```
 
 La vue affiche les codes et les états ouverts (en_cours, a_faire, a_recetter, a_planifier). Le bouton Actualiser relit les sources après 15 secondes de cache. Les affectations décrivent des fiches et ne prouvent pas qu’une IA travaille. Les noms de projet et les codes restent visibles par les processus du poste.
+
+## Suivre une mission jusqu’au contrôle
+
+Dans **Missions**, recherchez une référence de mission, un lot ou une version. Les filtres par projet et par intervenant conservent le parcours complet des missions retenues. **Synthèses sourcées** limite la liste aux missions dont au moins une synthèse correspond encore au fichier vérifié. Cliquez sur **Actualiser** pour relire les sources (cache de 15 secondes). Le raccourci local est `http://127.0.0.1:51247/#missions`.
+
+Une trace doit désigner un projet et une mission unique. Un identifiant court ambigu ou une référence absente reste sans attribution. Une fiche clôturée peut conserver son parcours sans réapparaître dans les missions ouvertes. Le couloir de la fiche, le responsable d’un lot et les intervenants d’une recette peuvent être différents. Aucune activité processeur ne sert à déduire une attribution.
+
+### Trois niveaux de lecture
+
+- **Document** — Dans les dossiers configurés, Mike lit les en-têtes Markdown des types `rapport`, `controle`, `note_recette`, `recette`, `livrable`, `livraison` ou `note_analyse`. Il faut un champ `mission`, un `couloir` ou une `conversation` au format `020_CL_TEST`, et une `date` ISO. Le nom de fichier et le type indiquent l’existence d’une pièce. Aucun verdict déduit.
+- **Lot** — Le fichier facultatif `suivi.local.json`, voisin de la configuration de sources, peut désigner un CSV par projet dans `Registers`. Séparateur point-virgule, avec les colonnes `lot`, `responsable`, `etat`, `missions_liees` (codes séparés par des virgules), `mis_a_jour` (AAAA-MM-JJ). Les colonnes décalées sont rejetées. Sur le format courant à dix colonnes, Mike tolère les séparateurs excédentaires du dernier commentaire `par` lorsque les positions attendues sont conservées et que la date est valide.
+- **Synthèse** — Dans `Events`, l’opérateur ou un outil local fournit la date, le couloir, une étape, une synthèse et l’empreinte SHA-256 du rapport Markdown relu. Mike vérifie les octets du fichier et masque la synthèse si la pièce change ou devient inaccessible. Une empreinte conforme ne garantit ni l’auteur ni le contenu du document. La validation d’un correctif ne clôture pas automatiquement la mission.
+
+### Exemple à essayer en local
+
+Après avoir raccordé la mission `EX_42` du projet `DEMO`, créez un rapport Markdown d’essai, puis adaptez les valeurs ci-dessous. Le fichier est privé. Utilisez des chemins locaux absolus et une synthèse sans secret. Seuls le nom de fichier et les champs d’affichage sont transmis à la vue locale. Les rapports restent hors de l’export MariaDB.
+
+```json
+{
+  "Registers": {},
+  "Events": [{
+    "Project": "DEMO",
+    "Mission": "EX_42",
+    "Lane": "020_CL_TEST",
+    "At": "2026-12-25",
+    "Stage": "controle",
+    "Summary": "Trois lignes attendues et trois lignes retrouvées sur le jeu fictif.",
+    "Source": "C:/Exemple/controle.md",
+    "Digest": "REMPLACER_PAR_LES_64_CARACTERES_HEXADECIMAUX"
+  }]
+}
+```
+
+Calculez l’empreinte avec `(Get-FileHash -LiteralPath C:\Exemple\controle.md -Algorithm SHA256).Hash`. Le fichier source est limité à 8 Mio et la synthèse à 400 caractères. Étapes possibles — `debut`, `constat`, `correctif`, `integration`, `controle`, `resultat`. Une nouvelle empreinte implique une nouvelle relecture du document. Conservez les fichiers de configuration en lieu sûr et ne les publiez jamais.
 
 ## Lire les liens
 

@@ -40,9 +40,13 @@ aside,.pad{padding:22px}aside h2{margin:12px 0 14px}dl{margin:18px 0}dl div{disp
 .samples{display:grid;grid-template-columns:repeat(12,1fr);align-items:end;gap:4px;height:60px;margin-top:12px;border-bottom:1px solid #d5e0e3;background:repeating-linear-gradient(#eff4f4 0 1px,transparent 1px 20px)}
 .samples i{background:#167c71;border-radius:4px 4px 0 0}.samplesLog .line{padding:10px 0;border-top:1px solid #d5e0e3;font-size:13px;font-variant-numeric:tabular-nums}
 #activityView details{margin-top:16px}#activityView summary{cursor:pointer;font-weight:600;margin-bottom:10px}
+.routeSplit{grid-template-columns:minmax(0,1fr) minmax(0,1.8fr)}.routeList{max-height:70vh;overflow:auto}.routeDetail,.routeList{overflow-wrap:anywhere;min-width:0}
+#missionView .tools{flex-wrap:wrap}#missionView .tools>*{max-width:100%;min-width:0}#missionView .tools [aria-pressed=true]{background:#166a63;color:white}
+.recordTrail{list-style:none;padding:0 0 0 12px}.recordTrail li{position:relative;padding:0 0 22px 20px;border-left:2px solid #d5e0e3}.recordTrail li:last-child{padding-bottom:0;border-color:transparent}.recordTrail li:before{content:'';position:absolute;top:6px;left:-6px;background:#158172;border-radius:50%;width:10px;height:10px}.recordTrail p{margin:6px 0}.recordTrail small{display:block}.routeDetail h2{margin-block:4px}
+@media(max-width:850px){.routeSplit{grid-template-columns:minmax(0,1fr)}.routeList{max-height:310px}}
 </style>
-<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.6.0</small></div>
-<nav aria-label="Vues"><button id="real">Mon poste</button><button id="agents" hidden>IA locales</button><button id="projects">Projets & IA</button><button id="demo">Démo</button><button id="map">Parcours V3</button></nav></div></header>
+<header><div><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#93ebd4"/><path d="M9 29V11L20 23 31 11V29" fill="none" stroke="#11343b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Mike <small>0.7.0</small></div>
+<nav aria-label="Vues"><button id="real">Mon poste</button><button id="agents" hidden>IA locales</button><button id="projects">Projets & IA</button><button id="missions" hidden>Missions</button><button id="demo">Démo</button><button id="map">Parcours V3</button></nav></div></header>
 <main>
 <div class="top"><div><div class="kicker" id="mode"></div><h1 id="title"></h1><p class="sub" id="source"></p></div><button id="refresh" class="primary">Actualiser</button></div>
 <div role="status" id="notice"></div>
@@ -52,6 +56,7 @@ aside,.pad{padding:22px}aside h2{margin:12px 0 14px}dl{margin:18px 0}dl div{disp
 <p class="sub">Mike compare deux relevés de la session Windows. Un processus peut gérer une interface ou attendre une réponse distante. Ces chiffres ne permettent pas d’attribuer du travail à une mission, de compter les IA ou de mesurer leur quota.</p>
 <details><summary>Historique des 12 dernières mesures de cet onglet</summary><div id="recent"></div></details></div>
 </section>
+<section id="missionView" hidden></section>
 <section id="catalog" hidden><div id="grid" class="grid"></div><div id="links" class="panel pad links"></div><div class="panel pad" id="lanes"></div></section>
 <section id="monitor">
 <div class="metrics" id="metrics"></div>
@@ -279,11 +284,77 @@ function drawCatalog(result){
  if(list.length)choose(list.find(p=>p.name===projectName)||list.find(p=>p.tracked)||list[0]);
  else $('lanes').textContent='Aucun projet reconnu dans le registre.';
 }
+const stepNames={debut:'Démarrage',constat:'Constat',correctif:'Correctif',integration:'Intégration',controle:'Contrôle',resultat:'Résultat',lot:'Responsable du lot',note:'Document'};
+const ownerName=lane=>lane?.includes('_CL')?'Claude':lane?.includes('_BN')?'Bernardo':'Non attribué';
+let picked='',filters={project:'',actor:'',text:'',proof:false};
+function drawRoutes(result){
+ const t=result.tracking,root=$('missionView');root.replaceChildren();
+ const withProof=r=>r.steps.some(s=>s.integrity==='match');
+ const problem=s=>['changed','unavailable'].includes(s.integrity);
+ const weight=r=>r.steps.some(problem)?3:withProof(r)?2:r.steps.some(s=>s.kind==='note')?1:0;
+ const routes=[...t.routes].sort((a,b)=>weight(b)-weight(a)||b.steps.length-a.steps.length||a.id.localeCompare(b.id));
+ const invalid=t.invalidRows,missing=t.unavailable+result.projects.reduce((a,p)=>a+p.errors,0);
+ const stale=routes.flatMap(r=>r.steps).filter(problem).length;
+ $('source').textContent=routes.length+' missions avec traces · '+routes.filter(withProof).length+' avec synthèse sourcée · '+date(result.at);
+ $('notice').textContent=[invalid?invalid+' ligne(s) écartée(s)':'',t.extraComments?t.extraComments+' commentaire(s) CSV ignoré(s)':'',t.unlinked?t.unlinked+' référence(s) non reliée(s) ou absentes':'',missing?missing+' erreur(s) de lecture':'',stale?stale+' preuve(s) à revoir':''].filter(Boolean).join(' · ');
+ const toolbar=el('div','','panel tools links'),search=el('input',''),proof=el('button','Synthèses sourcées'),count=el('small','');
+ search.type='search';search.placeholder='Mission, lot ou version';search.setAttribute('aria-label',search.placeholder);
+ search.value=filters.text;search.oninput=()=>{filters.text=search.value;renderList()};
+ function choice(key,caption,values){
+  const box=el('select','');box.setAttribute('aria-label',caption);
+  box.add(new Option(caption,''));for(const v of values)box.add(new Option(v,v));
+  box.value=values.includes(filters[key])?filters[key]:'';filters[key]=box.value;
+  box.onchange=()=>{filters[key]=box.value;renderList()};return box
+ }
+ proof.onclick=()=>{filters.proof=!filters.proof;renderList()};
+ toolbar.append(search,choice('project','Tous les projets',[...new Set(routes.map(r=>r.project))].sort()),
+  choice('actor','Tous les intervenants',['Claude','Bernardo']),proof,count);
+ const body=el('div','','split routeSplit'),list=el('div','','panel routeList'),detail=el('div','','panel pad routeDetail');
+ body.append(list,detail);root.append(toolbar,body);
+ const routeKey=r=>r.project+'/'+r.id;
+ function focusRoute(r){
+  picked=routeKey(r);
+  for(const b of list.children)press(b,b.dataset.key===picked);
+  const state=statusNames[r.state]||({terminee:'Terminée',abandonnee:'Abandonnée'})[r.state]||r.state;
+  detail.replaceChildren(el('div',r.project+' · '+state,'kicker'),el('h2',r.id),
+   el('p','Couloir de la fiche · '+(r.owner||'Inconnu'),'sub'));
+  const timeline=el('ol','','recordTrail');
+  for(const s of [...r.steps].sort((a,b)=>a.day.localeCompare(b.day))){
+   const item=el('li',''),label=el('div','','line');
+   label.append(el('strong',stepNames[s.kind]+' · '+ownerName(s.lane)),el('small',s.day.split('-').reverse().join('/')));
+   item.append(label,el('small',s.lane||'Sans couloir renseigné'));
+   if(!problem(s))item.append(el('p',s.text));
+   const how={registry:'Registre',header:'En-tête seul · verdict inconnu',match:'Empreinte conforme',changed:'Source modifiée · à relire',unavailable:'Source indisponible'}[s.integrity];
+   item.append(el('small',how+' · '+s.source,problem(s)?'check':''));
+   timeline.append(item)
+  }
+  detail.append(timeline,el('p','Une recette peut concerner un seul correctif. Les lignes du même jour sont affichées dans l’ordre des sources.','sub'))
+ }
+ function renderList(){
+  const q=filters.text.trim().toLowerCase();
+  const matches=routes.filter(r=>(!filters.project||filters.project===r.project)&&
+   (!filters.proof||withProof(r))&&(!filters.actor||r.steps.some(s=>ownerName(s.lane)===filters.actor))&&
+   [r.id,r.project,r.owner,...r.steps.flatMap(s=>[s.lane,s.text,s.source])].join(' ').toLowerCase().includes(q));
+  press(proof,filters.proof);count.textContent=matches.length+' sur '+routes.length;
+  list.replaceChildren();detail.replaceChildren();detail.hidden=!matches.length;
+  for(const r of matches){
+   const b=el('button','','row'),title=el('span',r.id),w=weight(r);b.dataset.key=routeKey(r);
+   title.append(el('small',r.project+' · '+r.steps.length+' trace(s)'));
+   b.append(title,el('span',['Lot','Document','Sourcée','À revoir'][w],'pill '+(w===3?'check':w===2?'ok':'')));
+   b.onclick=()=>{focusRoute(r);if(innerWidth<=850)detail.scrollIntoView({block:'start'})};list.append(b)
+  }
+  if(matches.length)focusRoute(matches.find(r=>routeKey(r)===picked)||matches[0]);
+  else list.append(el('p',routes.length?'Aucune mission avec ces filtres.':'Aucune trace reliée. Vérifiez les fiches et le fichier de suivi.','pad'))
+ }
+ renderList()
+}
 async function projects(){
  $('mode').textContent='Inventaire local · Lecture seule';
  $('title').textContent='Projets et couloirs';
+ if(mode==='missions')$('title').textContent='Missions et résultats';
  $('source').textContent='Lecture des fiches…';
  $('legend').textContent='Affectations déclarées dans les fiches. Activité en direct des IA inconnue.';
+ if(mode==='missions')$('legend').textContent='L’empreinte confirme que la source est inchangée. Le filtre par intervenant conserve toutes les étapes de la mission.';
  $('lanes').replaceChildren();$('grid').replaceChildren();$('links').replaceChildren();
  $('refresh').disabled=true;
  controller=new AbortController();const cur=controller;
@@ -291,10 +362,10 @@ async function projects(){
   const res=await fetch('/catalog',{headers:{'X-Mike':'local'},signal:cur.signal});
   if(!res.ok)throw Error(res.status);
   const result=await res.json();
-  if(controller===cur)drawCatalog(result);
+  if(controller===cur){if(mode==='missions')drawRoutes(result);else drawCatalog(result)}
  }catch(e){if(controller===cur){
   $('source').textContent='Inventaire indisponible';
-  $('lanes').textContent=e.message==='404'?'Définissez sources.txt comme indiqué dans le guide de Mike.':'Vérifiez la configuration et les droits de lecture.';
+  $(mode==='missions'?'missionView':'lanes').textContent=e.message==='404'?'Définissez sources.txt comme indiqué dans le guide de Mike.':'Vérifiez la configuration et les droits de lecture.';
  }}finally{if(controller===cur){controller=null;$('refresh').disabled=false}}
 }
 const samples=[];
@@ -348,9 +419,10 @@ function select(m){
  if(controller)controller.abort();controller=null;
  onlyAlerts=false;document.title='Mike · Supervision';
  mode=m;activeGroup=null;onlyAlerts=false;filter='all';chosen='';data=[];$('search').value='';$('notice').textContent='';
- for(const x of ['real','agents','projects','demo','map'])press($(x),x===m);
- $('monitor').hidden=m==='agents'||m==='map'||m==='projects';$('circuit').hidden=m!=='map';$('refresh').hidden=m!=='agents'&&m!=='real'&&m!=='projects';$('refresh').disabled=false;
+ for(const x of ['real','agents','projects','missions','demo','map'])press($(x),x===m);
+ $('monitor').hidden=m==='missions'||m==='agents'||m==='map'||m==='projects';$('circuit').hidden=m!=='map';$('refresh').hidden=m!=='missions'&&m!=='agents'&&m!=='real'&&m!=='projects';$('refresh').disabled=false;
  $('catalog').hidden=m!=='projects';
+ $('missionView').hidden=m!=='missions';$('missionView').replaceChildren();
  $('activityView').hidden=m!=='agents';
  if(m==='agents'){
   $('mode').textContent='Session Windows · Lecture seule';
@@ -359,7 +431,7 @@ function select(m){
   $('legend').textContent='Échelle commune aux quatre outils · La dernière mesure est à droite · Aucun envoi vers MariaDB.';
   activity();return
  }
- if(m==='projects'){projects();return}
+ if(m==='projects'||m==='missions'){projects();return}
  $('mode').textContent=m==='real'?'Ce PC · Données locales':'Démonstration · Données fictives';
  $('title').textContent=m==='map'?'De la demande à la validation':'Tâches planifiées';
  $('source').textContent=m==='real'?'Lecture du Planificateur Windows…':m==='map'?'V3 · Reprise d’une commande · 5 étapes':'Exemple de supervision · 6 tâches';
@@ -367,8 +439,8 @@ function select(m){
  $('rows').replaceChildren();$('detail').replaceChildren();$('metrics').replaceChildren();$('count').textContent='';
  if(m==='map'){stage=0;story()}else if(m==='demo')example();else refresh()
 }
-$('agents').hidden=!local;$('projects').hidden=!local;$('real').hidden=!local;for(const m of ['real','agents','projects','demo','map'])$(m).onclick=()=>select(m);
-$('search').oninput=render;$('refresh').onclick=()=>mode==='agents'?activity():mode==='projects'?select(mode):refresh();
+$('missions').hidden=!local;$('agents').hidden=!local;$('projects').hidden=!local;$('real').hidden=!local;for(const m of ['real','agents','projects','missions','demo','map'])$(m).onclick=()=>select(m);
+$('search').oninput=render;$('refresh').onclick=()=>mode==='agents'?activity():(mode==='projects'||mode==='missions')?select(mode):refresh();
 if(location.port==='51249'&&location.protocol==='http:'){
  document.querySelector('nav').hidden=true;document.querySelector('nav').style.display='none';
  $('monitor').hidden=true;$('catalog').hidden=false;$('links').hidden=true;
@@ -393,7 +465,7 @@ if(location.port==='51249'&&location.protocol==='http:'){
   finally{$('refresh').disabled=false}
  }
  $('refresh').onclick=reports;reports()
-}else select(!local||location.hash==='#demo'?'demo':location.hash==='#agents'?'agents':'real');
+}else select(!local||location.hash==='#demo'?'demo':location.hash==='#missions'?'missions':location.hash==='#agents'?'agents':'real');
 setInterval(()=>{if(!document.hidden)refresh()},60000);
 setInterval(()=>{if(!document.hidden&&mode==='agents')activity()},10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='agents')activity()});

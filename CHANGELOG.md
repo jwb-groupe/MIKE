@@ -1,5 +1,11 @@
 # Avancement de Mike
 
+## 0.7.0 · 25 décembre 2026 — Missions et résultats
+
+- Parcours par projet, mission, intervenant et version, avec rôles distincts pour le titulaire et les contrôleurs.
+- Rapprochement des en-têtes de rapports et des lots déclarés. Signalement des lignes écartées et des références sans correspondance.
+- Synthèses locales avec contrôle de l’empreinte du document. Une source modifiée ou indisponible masque la synthèse.
+
 ## 0.6.0 · 25 décembre 2026 — IA locales
 
 - Présence et temps processeur de quatre outils dans la session Windows.
